@@ -417,7 +417,7 @@
                     ],
                     economy: { cash: 125, bankMoney: 2400, coins: 10, crypto: { BTC: 0.5 } },
                     vehicles: {
-                        17: { model: 'fq2', lastGarage: 'pillbox', lastLocation: { x: 215.3, y: -810.1, z: 30.7 }, state: 1, tunings: {}, fuelLevel: 72.5, taxesDueAt: null, odometer: 1530.4, damages: { body: 0, engine: 0 }, rentalExpiresAt: null, inventory: {}, arrested: false, dismantled: false }
+                        17: { model: 'fq2', plate: '2F6C9A1B', lastGarage: 'pillbox', lastLocation: { x: 215.3, y: -810.1, z: 30.7 }, state: 1, tunings: {}, fuelLevel: 72.5, taxesDueAt: null, odometer: 1530.4, damages: { body: 0, engine: 0 }, rentalExpiresAt: null, inventory: {}, arrested: false, dismantled: false }
                     },
                     clothes: {
                         faceData: { selections: { nose: 3, eyes: 1 } },
@@ -1097,8 +1097,15 @@
         const vehicles = S.getCharacterVehiclesData(characterId)[0];
         const numericIds = Object.keys(vehicles).map(Number).filter((id) => Number.isInteger(id) && id > 0);
         const vehicleId = Math.max(0, ...numericIds) + 1;
+        const plateCharacters = 'ABCDEFGHJKLMNPRSTUVWXYZ0123456789';
+        const usedPlates = new Set(Object.values(vehicles).map(vehicle => String(vehicle.plate || '').toUpperCase()));
+        let plate;
+        do {
+            plate = Array.from({ length: 8 }, () => plateCharacters[Math.floor(Math.random() * plateCharacters.length)]).join('');
+        } while (usedPlates.has(plate));
         const record = Object.assign({
             model: vehicleModel,
+            plate,
             lastGarage: null,
             lastLocation: {},
             state: 0,
@@ -1112,7 +1119,7 @@
             inventory: {},
             arrested: false,
             dismantled: false
-        }, clone(data || {}), { model: vehicleModel });
+        }, clone(data || {}), { model: vehicleModel, plate });
         vehicles[vehicleId] = record;
         S.setCharacterVehiclesData(characterId, vehicles);
         return [true, vehicleId];
