@@ -75,10 +75,10 @@
             "local item = Str.functions.getItemFromCharacterInventory(\n    characterId, 'backpackS'\n)\nprint(json.encode(item))\n-- Exemplo de retorno:\n-- {\"name\":\"backpackS\",\"amount\":1}",
             "local item = Str.functions.getItemFromCharacterInventory(\n    characterId, 'backpackS'\n)\nprint(json.encode(item))\n-- Example return:\n-- {\"name\":\"backpackS\",\"amount\":1}"
         ],
-        'ex.c3.title': ['Consultar config no server', 'Query config on the server'],
+        'ex.c3.title': ['Obter config do módulo via tunnel', 'Get module config through the tunnel'],
         'ex.c3.code': [
-            "local items = Str.functions.syncTunnelFunction(\n    'getItemsConfig'\n)\nprint(type(items))\n-- Exemplo de retorno: \"table\"\nprint(items.backpackS.label)\n-- Exemplo de retorno na configuração atual: \"Backpack pequena\"",
-            "local items = Str.functions.syncTunnelFunction(\n    'getItemsConfig'\n)\nprint(type(items))\n-- Example return: \"table\"\nprint(items.backpackS.label)\n-- Example return with the current config: \"Backpack pequena\""
+            "local authenticated, config = Str.functions.syncTunnelFunction(\n    'getScriptConfig', 'Str_hud'\n)\nprint(authenticated, type(config))\n-- Exemplo de retorno: true, \"table\"\nprint(config.updateInterval.fivem)\n-- Exemplo de retorno: 200",
+            "local authenticated, config = Str.functions.syncTunnelFunction(\n    'getScriptConfig', 'Str_hud'\n)\nprint(authenticated, type(config))\n-- Example return: true, \"table\"\nprint(config.updateInterval.fivem)\n-- Example return: 200"
         ],
         'ex.c4.title': ['Verificar grupo', 'Check group'],
         'ex.c4.code': [

@@ -8,14 +8,16 @@ const serverSections = [
     {
         title: ['Tunnel e cache', 'Tunnel and cache'],
         note: [
-            'O tunnel chama handlers do outro lado pelo nome. No server, o handler roda com o global source do jogador que chamou. Handlers no server: getConfig, getGroupsConfig, getVehiclesConfig e getItemsConfig (núcleo), getInventoryConfig, getTargetConfig e getMobilitiesConfig (módulos). getConfig retorna { config = Str.config, language = Str.language }; language contém o catálogo Str e os catálogos disponíveis em scripts/Str_*/language. Nenhum handler client é registrado por padrão; chamar um nome sem handler deixa a chamada sync esperando. Str.lua:15-130.',
-            'The tunnel calls handlers on the other side by name. On the server, the handler runs with the global source of the calling player. Server handlers: getConfig, getGroupsConfig, getVehiclesConfig and getItemsConfig (core), getInventoryConfig, getTargetConfig and getMobilitiesConfig (modules). getConfig returns { config = Str.config, language = Str.language }; language contains the Str catalog and available catalogs in scripts/Str_*/language. No client handler is registered by default; calling a name with no handler leaves the sync call waiting. Str.lua:15-130.'
+            'O tunnel chama handlers do outro lado pelo nome. No server, o handler roda com o global source do jogador que chamou. Handlers no server: getConfig, getGroupsConfig, getVehiclesConfig e getItemsConfig (núcleo), getInventoryConfig, getTargetConfig e getMobilitiesConfig (módulos). getConfig retorna { config = Str.config, language = Str.language }; language contém o catálogo Str e os catálogos disponíveis em scripts/Str_*/language. Para disponibilizar uma configuração de módulo, registre um provider no server.lua com registerScriptConfigProvider e consulte-o no client com syncTunnelFunction("getScriptConfig", "Str_NomeDoModulo"). Não inclua segredos no retorno. Nenhum handler client é registrado por padrão; chamar um nome sem handler deixa a chamada sync esperando. Str.lua:156-360; client.lua:474-510.',
+            'The tunnel calls handlers on the other side by name. On the server, the handler runs with the global source of the calling player. Server handlers: getConfig, getGroupsConfig, getVehiclesConfig and getItemsConfig (core), getInventoryConfig, getTargetConfig and getMobilitiesConfig (modules). getConfig returns { config = Str.config, language = Str.language }; language contains the Str catalog and available catalogs in scripts/Str_*/language. To expose a module config, register a provider in server.lua with registerScriptConfigProvider and request it from the client with syncTunnelFunction("getScriptConfig", "Str_ModuleName"). Do not include secrets in the returned values. No client handler is registered by default; calling a name with no handler leaves the sync call waiting. Str.lua:156-360; client.lua:474-510.'
         ],
         functions: [
             ['syncTunnelFunction', 'source: number, functionName: string, ...args', ['...any — todos os valores retornados pelo handler client. Espera a resposta; nil se o jogador não existir.', '...any — every value returned by the client handler. Waits for the reply; nil if the player does not exist.']],
             ['asyncTunnelFunction', 'source: number, functionName: string, ...args', ['nil — dispara a chamada e não espera resposta.', 'nil — fires the call without waiting for a reply.']],
             ['getTunnelFunction', 'async: boolean, source: number, functionName: string, ...args', ['...any — base das duas acima. Sync: valores do client (após 5 s passa a checar a cada 500 ms; após 10 min devolve nil). Async: nil.', '...any — base of the two above. Sync: client values (after 5 s it polls every 500 ms; after 10 min it returns nil). Async: nil.']],
             ['registerTunnelFunction', 'funcName: string, func: function', ['nil — registra um handler server que o client pode chamar.', 'nil — registers a server handler the client can call.']],
+            ['registerScriptConfigProvider', 'provider(source: number) -> ...any', ['boolean — registra o provider de configuração do scripts/Str_*/server.lua chamador; recebe o source que pediu getScriptConfig e devolve valores que o client precisa. false indica provider inválido ou origem não reconhecida.', 'boolean — registers the config provider from the calling scripts/Str_*/server.lua; it receives the source requesting getScriptConfig and returns values needed by the client. false means the provider or caller source was invalid.']],
+            ['registerScriptConfigMetadata', 'configOrder: table, configDescriptionPTBR: table, configDescriptionENUS: table', ['boolean — registra ordem de campos e descrições PT-BR/EN-US para o painel central. Cada tabela de descrição deve usar as chaves do config; retorna false para metadados inválidos ou origem não reconhecida.', 'boolean — registers field ordering and PT-BR/EN-US descriptions for the central panel. Each description table should use the config keys; returns false for invalid metadata or an unrecognized caller source.']],
             ['playAnimations', 'source: number, animations: table, allowWalk?: boolean, duration?: number', ['boolean — false se source, animations ou jogador não forem válidos; true após a animação finita. duration em milissegundos. duration = -1 inicia em loop e retorna imediatamente. Cenários sem duração também retornam imediatamente.', 'boolean — false for an invalid source, animations or player; true after a finite animation. duration is in milliseconds. duration = -1 starts a loop and returns immediately. Scenarios without a duration also return immediately.']],
             ['updatePlayersData', 'source: number, async?: boolean', ['nil — grava no banco o cache do personagem ativo: inventories, banks, membros de groups, vehicles (incluindo locked), closets, posição e status. Sem personagem, não faz nada.', 'nil — writes the active character cache to the database: inventories, banks, group members, vehicles (including locked), closets, position and status. Does nothing without a character.']]
         ]
@@ -199,6 +201,74 @@ const serverSections = [
             ['getStyleInventoryClothingItems', 'framework: string', ['table — Str_style: mapa { [categoria] = {itemId, label, icon} } de script_config.inventoryItems[framework] (fivem ou redm).', 'table — Str_style: map { [category] = {itemId, label, icon} } from script_config.inventoryItems[framework] (fivem or redm).']],
             ['applyStyleClothingPurchase', 'playerSource: number, changes: table', ['boolean, string? — Str_inventory: guarda as roupas compradas no inventário e equipa. Em falha retorna false e a mensagem do motivo.', 'boolean, string? — Str_inventory: stores the purchased clothes in the inventory and equips them. On failure returns false and the reason message.']]
         ]
+    },
+    {
+        title: ['Compatibilidade dos módulos migrados', 'Migrated module compatibility'],
+        note: [
+            'Estas APIs server mantêm contratos usados pelos módulos migrados, mas operam sobre o cache e as funções nativas do Str. characterId é o personagem, não a conta; source é a sessão online. Funções de inventário e dinheiro exigem personagem carregado.',
+            'These server APIs preserve contracts used by migrated modules while operating on Str native functions and cache. characterId identifies a character, not an account; source is the online session. Inventory and money functions require a loaded character.'
+        ],
+        functions: [
+            ['getUsers', '—', ['table — mapa { [characterId] = source } dos personagens online.', 'table — map { [characterId] = source } for online characters.']],
+            ['getUsersByPermission', 'permission: string', ['array<number> — IDs de personagens online no grupo; {} para grupo inválido.', 'array<number> — IDs of online characters in the group; {} for an invalid group.']],
+            ['getUserGroups', 'characterId: number', ['table — mapa { [group] = { hierarchyName } }; vazio se não houver grupos carregados.', 'table — map { [group] = { hierarchyName } }; empty when no groups are loaded.']],
+            ['getAllUserGroups', '—', ['table — grupos com membros online {user_id, hierarchyName}.', 'table — groups with online members {user_id, hierarchyName}.']],
+            ['addUserGroup', 'characterId: number, group: string, hierarchy?: number | string', ['boolean — adiciona grupo e nível validado pela configuração.', 'boolean — adds a group and a level validated against configuration.']],
+            ['removeUserGroup', 'characterId: number, group: string', ['boolean — remove o grupo validado do personagem.', 'boolean — removes a validated group from the character.']],
+            ['getHandMoney', 'characterId: number', ['number — saldo em dinheiro; 0 para personagem inválido.', 'number — cash balance; 0 for an invalid character.']],
+            ['giveHandMoney', 'characterId: number, amount: number', ['boolean — soma valor positivo ao dinheiro.', 'boolean — adds a positive amount to cash.']],
+            ['removeHandMoney', 'characterId: number, amount: number', ['boolean — remove valor até o saldo disponível; false se insuficiente.', 'boolean — removes up to the available balance; false if insufficient.']],
+            ['getBankMoney', 'characterId: number', ['number — saldo bancário; 0 para personagem inválido.', 'number — bank balance; 0 for an invalid character.']],
+            ['giveBankMoney', 'characterId: number, amount: number', ['boolean — soma valor positivo ao saldo bancário.', 'boolean — adds a positive amount to the bank balance.']],
+            ['removeBankMoney', 'characterId: number, amount: number', ['boolean — remove valor até o saldo disponível; false se insuficiente.', 'boolean — removes up to the available balance; false if insufficient.']],
+            ['paySalary', 'characterId: number, amount: number', ['boolean — adiciona salário ao saldo bancário.', 'boolean — adds salary to the bank balance.']],
+            ['getInventoryItems', 'characterId: number', ['table — mapa { [itemId] = { amount } } agregado pelos slots.', 'table — map { [itemId] = { amount } } aggregated across slots.']],
+            ['getInventoryItemAmount', 'characterId: number, item: string', ['number — quantidade total do item; 0 se não existir.', 'number — total item quantity; 0 if absent.']],
+            ['giveInventoryItem', 'characterId: number, item: string, amount: number', ['boolean — adiciona quantidade inteira positiva de item configurado.', 'boolean — adds a positive integer quantity of a configured item.']],
+            ['removeInventoryItem', 'characterId: number, item: string, amount: number', ['boolean — true quando remove a quantidade inteira; false se faltarem itens ou os argumentos forem inválidos.', 'boolean — true when the full quantity is removed; false when items are insufficient or arguments are invalid.']],
+            ['getInventoryWeight', 'characterId: number', ['number — peso usado; 0 para personagem inválido.', 'number — used weight; 0 for an invalid character.']],
+            ['getInventoryMaxWeight', 'characterId: number', ['number — peso máximo, calculado como usado + disponível.', 'number — maximum weight, calculated as used + available.']],
+            ['getItemIndex', 'item: string', ['string | number — index ou icon configurado; item original como fallback.', 'string | number — configured index or icon; original item as fallback.']],
+            ['giveVehicle', 'characterId: number, vehicle: string | number', ['boolean — adiciona modelo configurado ao personagem.', 'boolean — adds a configured model to the character.']],
+            ['removeVehicle', 'characterId: number, vehicle: string | number', ['boolean — remove veículo pelo nome do modelo ou hash configurado.', 'boolean — removes a vehicle by configured model name or hash.']],
+            ['getUserVehicles', 'characterId: number', ['array — veículos com campos legados model, plate, arest, engineHealth, bodyHealth, fuel, taxTime, odometer, tunning e damage.', 'array — vehicles with legacy fields model, plate, arest, engineHealth, bodyHealth, fuel, taxTime, odometer, tunning and damage.']],
+            ['getArrestPoliceTime', 'characterId: number', ['string — JSON codificado do tempo de prisão policial.', 'string — JSON-encoded police arrest time.']],
+            ['setArrestPoliceTime', 'characterId: number, time: number, reason?: string, image?: string', ['boolean — define tempo não negativo de prisão policial.', 'boolean — sets a non-negative police arrest time.']],
+            ['getFines', 'characterId: number', ['string — JSON codificado do total de multas.', 'string — JSON-encoded fine total.']],
+            ['setFine', 'characterId: number, value: number, reason?: string, image?: string', ['boolean — ajusta o total de multas para value; exige personagem online.', 'boolean — adjusts the fine total to value; requires the character online.']],
+            ['getUserInfo', 'characterId: number', ['table — {name, lastName, age, document, phone}; {} sem identidade disponível.', 'table — {name, lastName, age, document, phone}; {} if identity is unavailable.']],
+            ['getHealth', 'characterId: number', ['number — vida no status; 0 sem status.', 'number — health from status; 0 when unavailable.']],
+            ['setHealth', 'characterId: number, amount: number', ['boolean — define vida entre 0 e 1000.', 'boolean — sets health between 0 and 1000.']],
+            ['getArmour', 'characterId: number', ['number — armadura no status; 0 sem status.', 'number — armor from status; 0 when unavailable.']],
+            ['setArmour', 'characterId: number, amount: number', ['boolean — define armadura entre 0 e 100.', 'boolean — sets armor between 0 and 100.']],
+            ['getHunger', 'characterId: number', ['number — fome no status; 0 sem status.', 'number — hunger from status; 0 when unavailable.']],
+            ['setHunger', 'characterId: number, amount: number', ['boolean — define fome entre 0 e 100.', 'boolean — sets hunger between 0 and 100.']],
+            ['getThirst', 'characterId: number', ['number — sede no status; 0 sem status.', 'number — thirst from status; 0 when unavailable.']],
+            ['setThirst', 'characterId: number, amount: number', ['boolean — define sede entre 0 e 100.', 'boolean — sets thirst between 0 and 100.']],
+            ['getStress', 'characterId: number', ['number — estresse no status; 0 sem status.', 'number — stress from status; 0 when unavailable.']],
+            ['setStress', 'characterId: number, amount: number', ['boolean — define estresse entre 0 e 100.', 'boolean — sets stress between 0 and 100.']],
+            ['getWhiteListStatus', 'characterId: number', ['boolean — status de whitelist da conta associada ao personagem.', 'boolean — whitelist status of the account linked to the character.']],
+            ['changeWhiteListStatus', 'characterId: number, status: boolean | 0 | 1 | string', ['boolean — atualiza whitelist da conta; aceita boolean, 0/1 ou "true"/"false".', 'boolean — updates account whitelist; accepts boolean, 0/1 or "true"/"false".']],
+            ['getBotConfigs', '—', ['table — {url}; vazio quando str_discordbot_backend_url não for HTTPS válido.', 'table — {url}; empty when str_discordbot_backend_url is not a valid HTTPS URL.']],
+            ['checkPlayerIsDiscordMember', 'characterId: number', ['boolean — verifica o Discord vinculado via backend HTTPS; falha fechado e pode aguardar até 10 s.', 'boolean — checks the linked Discord account through the HTTPS backend; fails closed and may wait up to 10 s.']],
+            ['checkHomeAcess', 'source: number, characterId: number, homeName: string', ['boolean — permite somente propriedade Str pertencente ao personagem ou com chave atribuída; valida source e personagem ativo.', 'boolean — allows only Str properties owned by the character or with an assigned key; validates source and active character.']],
+            ['saveOutfit', 'source: number, outfit: table', ['table | false — salva uma única roupa anterior à prisão; mantém a existente até a restauração.', 'table | false — saves one pre-prison outfit; keeps the saved outfit until restoration.']],
+            ['removeOutfit', 'source: number', ['boolean — restaura pelo handler client setOutfit e apaga o registro só após sucesso.', 'boolean — restores through the client setOutfit handler and deletes the record only after success.']]
+        ]
+    },
+    {
+        title: ['Utilitários', 'Utilities'],
+        note: [
+            'Funções auxiliares nativas da framework, disponíveis no server e client conforme a lista.',
+            'Native framework helpers, available on the server and client as listed.'
+        ],
+        functions: [
+            ['splitString', 'value: string, separator?: string', ['array<string> — divide pelo separador; sem separador, divide por espaços em branco.', 'array<string> — splits on the separator; without one, splits on whitespace.']],
+            ['interpolateString', 'value: string, replacements: table', ['string — substitui ${chave} pelos valores correspondentes; chaves ausentes viram string vazia.', 'string — replaces ${key} with matching values; missing keys become empty strings.']],
+            ['roundToTwoDecimals', 'value: number', ['number | nil — arredondado para duas casas decimais; nil para entrada não numérica.', 'number | nil — rounded to two decimal places; nil for non-numeric input.']],
+            ['sendNotify', 'source: number, notifyType: string, message: string, duration?: number, title?: string', ['boolean — envia notificação ao jogador indicado; source = -1 envia a todos. Tipos aceitos: success, error, warning, important e aliases legados.', 'boolean — sends a notification to the given player; source = -1 broadcasts to everyone. Accepted types: success, error, warning, important, and legacy aliases.']],
+            ['sendWebhook', 'url: string, messageOrEmbed: string | table', ['boolean — envia conteúdo ou embed por HTTPS; false para entrada inválida.', 'boolean — sends content or an embed over HTTPS; false for invalid input.']]
+        ]
     }
 ];
 
@@ -216,6 +286,33 @@ const clientSections = [
             ['registerTunnelFunction', 'funcName: string, func: function', ['nil — registra um handler client que o server pode chamar.', 'nil — registers a client handler the server can call.']],
             ['playAnimations', 'animations: array<[dict, anim, props?, repeats?]>, allowWalk?: boolean, duration?: number', ['boolean — espera animações finitas; duration em ms. props contém objetos anexados à animação e são deletados ao concluir. duration = -1 retorna imediatamente e mantém os objetos até stopAnimations.', 'boolean — waits for finite animations; duration is in ms. props contains objects attached to the animation and they are deleted on completion. duration = -1 returns immediately and keeps objects until stopAnimations.']],
             ['stopAnimations', 'anim?: [dict, anim], clearSecondary?: boolean', ['nil — remove os objetos da animação correspondente; sem anim, remove todos os objetos e animações ativos.', 'nil — deletes props for the matching animation; without anim, deletes all active props and animations.']]
+        ]
+    },
+    {
+        title: ['Utilitários', 'Utilities'],
+        note: [
+            'Funções auxiliares nativas da framework para scripts client.',
+            'Native framework helper functions for client scripts.'
+        ],
+        functions: [
+            ['splitString', 'value: string, separator?: string', ['array<string> — divide pelo separador; sem separador, divide por espaços em branco.', 'array<string> — splits on the separator; without one, splits on whitespace.']],
+            ['interpolateString', 'value: string, replacements: table', ['string — substitui ${chave} pelos valores correspondentes; chaves ausentes viram string vazia.', 'string — replaces ${key} with matching values; missing keys become empty strings.']],
+            ['roundToTwoDecimals', 'value: number', ['number | nil — arredondado para duas casas decimais; nil para entrada não numérica.', 'number | nil — rounded to two decimal places; nil for non-numeric input.']],
+            ['getOffsetFromCoordsGivenWorldCoords', 'worldCoords: vector3 | table, heading: number, offsetCoords: vector3 | table', ['vector3 | nil — coordenada mundial derivada do offset local; nil se o modelo temporário falhar.', 'vector3 | nil — world coordinate derived from the local offset; nil if the temporary model fails.']],
+            ['drawText', 'x, y, width, height, scale, text, red, green, blue, alpha, outline?', ['nil — desenha texto na tela usando o renderer do jogo atual.', 'nil — draws screen text using the current game renderer.']],
+            ['drawText3DSprite', 'x, y, z, text', ['nil — desenha texto 3D com fundo.', 'nil — draws 3D text with a background.']],
+            ['drawText3D', 'x, y, z, text', ['nil — desenha texto 3D sem fundo.', 'nil — draws 3D text without a background.']],
+            ['getGroundCoords', 'coords: vector3 | table', ['vector3 | table, boolean — retorna o ponto do raycast e se ele está sobre água; coords original e false quando não há colisão.', 'vector3 | table, boolean — returns the raycast point and whether it is over water; original coords and false when there is no hit.']],
+            ['getNearestVehicles', 'radius: number', ['table — mapa de veículos dentro do raio, indexado pelo handle com a distância como valor.', 'table — map of vehicles within the radius, keyed by handle with distance as value.']],
+            ['getNearestVehicle', 'radius: number', ['number | nil — handle do veículo mais próximo dentro do raio.', 'number | nil — handle of the nearest vehicle within the radius.']],
+            ['playSoundByScript', 'event: string, sound: string, volume?: number', ['boolean — dispara o evento client do som; false para nome de evento inválido.', 'boolean — triggers the client sound event; false for an invalid event name.']],
+            ['playSoundByGame', 'sound: string, soundSet: string', ['boolean — toca um som frontend do jogo.', 'boolean — plays a frontend game sound.']],
+            ['selectionInput', 'title: string, options: InputOption[]', ['any | nil — valor selecionado em Str_inputs; nil ao cancelar.', 'any | nil — selected value from Str_inputs; nil when cancelled.']],
+            ['sendNotify', 'notifyType: string, message: string, duration?: number, title?: string', ['boolean — envia notificação pelos módulos Str; false para tipo não suportado.', 'boolean — sends a notification through Str modules; false for unsupported types.']],
+            ['setHealth', 'health: number', ['boolean — define a vida do ped local e sincroniza o statebag health.', 'boolean — sets local ped health and syncs the health statebag.']],
+            ['setArmour', 'armour: number', ['boolean — define a armadura em FiveM e sincroniza o statebag armor; false em RedM.', 'boolean — sets armor in FiveM and syncs the armor statebag; false in RedM.']],
+            ['targetAddModel', 'models: string | number | array, parameters: table', ['boolean — registra modelos e opções em Str_target.', 'boolean — registers models and options with Str_target.']],
+            ['targetAddBoxZone', 'name: string, center: vector3 | table, length: number, width: number, options: table, targetOptions: table', ['string | false — ID da zona criada em Str_target.', 'string | false — ID of the created Str_target zone.']]
         ]
     }
 ];
