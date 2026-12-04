@@ -95,6 +95,11 @@
             "local characterId = Str.functions.getCharacterId(source)\nif not characterId then return end\n\nlocal vehicleId = 17\nlocal vehicleInventory = Str.functions.getVehicleInventory(\n    characterId, vehicleId\n)\nprint(type(vehicleInventory))\n-- Exemplo de retorno: \"table\"\n\n-- Após salvar a movimentação no banco dentro da transação do inventário:\nlocal cacheUpdated = Str.functions.updateVehicleInventory(\n    characterId, vehicleId, vehicleInventory\n)\nprint(cacheUpdated)\n-- Exemplo de retorno: true",
             "local characterId = Str.functions.getCharacterId(source)\nif not characterId then return end\n\nlocal vehicleId = 17\nlocal vehicleInventory = Str.functions.getVehicleInventory(\n    characterId, vehicleId\n)\nprint(type(vehicleInventory))\n-- Example return: \"table\"\n\n-- After saving the item transfer to the database in the inventory transaction:\nlocal cacheUpdated = Str.functions.updateVehicleInventory(\n    characterId, vehicleId, vehicleInventory\n)\nprint(cacheUpdated)\n-- Example return: true"
         ],
+        'ex.c7.title': ['Bloquear alterações durante uma troca', 'Block inventory changes during a trade'],
+        'ex.c7.code': [
+            "local characterId = Str.functions.getCharacterId(source)\nif not characterId then return end\n\nlocal locked = Player(source).state['Str:inventory:tradeLocked'] == true\nprint(locked)\n-- Exemplo de retorno durante a troca: true\n\nlocal added = Str.functions.addItemToCharacterInventory(\n    characterId, 'needle', 1\n)\nprint(added)\n-- Exemplo de retorno durante a troca: false",
+            "local characterId = Str.functions.getCharacterId(source)\nif not characterId then return end\n\nlocal locked = Player(source).state['Str:inventory:tradeLocked'] == true\nprint(locked)\n-- Example return during a trade: true\n\nlocal added = Str.functions.addItemToCharacterInventory(\n    characterId, 'needle', 1\n)\nprint(added)\n-- Example return during a trade: false"
+        ],
 
         'pg.eyebrow': ['TESTE NA HORA', 'TRY IT LIVE'],
         'pg.title': ['Execute seu exemplo', 'Run your example'],
